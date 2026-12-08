@@ -4,11 +4,13 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"time"
 
 	"github.com/patricioarmesto/0011-zipline/internal/domain"
+	"github.com/patricioarmesto/0011-zipline/internal/store"
 )
 
 // Las interfaces las define quien las usa: así los tests corren sin Postgres ni
@@ -16,6 +18,7 @@ import (
 type Store interface {
 	Create(context.Context, domain.NewDelivery) (domain.Delivery, error)
 	List(context.Context) ([]domain.Delivery, error)
+	Dispatch(ctx context.Context, id string) (domain.Delivery, error)
 }
 
 type Publisher interface {
@@ -35,6 +38,7 @@ func (a *API) Routes() http.Handler {
 	m.HandleFunc("GET /hubs", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, domain.Hubs) })
 	m.HandleFunc("POST /deliveries", a.create)
 	m.HandleFunc("GET /deliveries", a.list)
+	m.HandleFunc("POST /deliveries/{id}/dispatch", a.dispatch)
 	return m
 }
 
@@ -86,6 +90,24 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, ds)
+}
+
+// dispatch solo cambia el estado. El vuelo lo levanta el simulador, que mira qué
+// hay en flying: la API no necesita saber dónde corre ni llamarlo.
+func (a *API) dispatch(w http.ResponseWriter, r *http.Request) {
+	d, err := a.store.Dispatch(r.Context(), r.PathValue("id"))
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		fail(w, 404, err.Error())
+	case errors.Is(err, store.ErrConflict):
+		fail(w, 409, err.Error())
+	case err != nil:
+		log.Printf("api: no pude despachar: %v", err)
+		fail(w, 500, "no pude despachar la entrega")
+	default:
+		a.publish(d)
+		writeJSON(w, 200, d)
+	}
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

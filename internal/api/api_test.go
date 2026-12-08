@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/patricioarmesto/0011-zipline/internal/domain"
+	"github.com/patricioarmesto/0011-zipline/internal/store"
 )
 
 type fakeStore struct{ created int }
@@ -82,5 +83,25 @@ func TestHubs(t *testing.T) {
 	json.Unmarshal(do(New(&fakeStore{}, &fakePub{}).Routes(), "GET", "/hubs", "").Body.Bytes(), &hubs)
 	if len(hubs) != 3 {
 		t.Fatalf("hubs = %v", hubs)
+	}
+}
+
+func (s *fakeStore) Dispatch(_ context.Context, id string) (domain.Delivery, error) {
+	switch id {
+	case "ok":
+		return domain.Delivery{ID: id, Status: domain.Flying}, nil
+	case "queued":
+		return domain.Delivery{}, store.ErrConflict
+	}
+	return domain.Delivery{}, store.ErrNotFound
+}
+
+func TestDispatch(t *testing.T) {
+	for id, want := range map[string]int{"ok": 200, "queued": 409, "abc": 404} {
+		p := &fakePub{}
+		w := do(New(&fakeStore{}, p).Routes(), "POST", "/deliveries/"+id+"/dispatch", "")
+		if w.Code != want || (want == 200) != (len(p.topics) == 1) {
+			t.Errorf("%s: code = %d, eventos = %v", id, w.Code, p.topics)
+		}
 	}
 }

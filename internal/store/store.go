@@ -6,7 +6,7 @@ import (
 	"context"
 	"database/sql"
 
-	_ "github.com/lib/pq"
+	_ "github.com/lib/pq" // driver "postgres"
 
 	"github.com/patricioarmesto/0011-zipline/internal/domain"
 )

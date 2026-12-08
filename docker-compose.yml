@@ -100,6 +100,14 @@ services:
       interval: 3s
       retries: 20
 
+  assigner:
+    <<: *go
+    command: ["assigner"]
+    environment: *env
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+
 volumes:
   pgdata:
   kafkadata:
