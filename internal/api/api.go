@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/patricioarmesto/0011-zipline/internal/domain"
+	"github.com/patricioarmesto/0011-zipline/internal/realtime"
 	"github.com/patricioarmesto/0011-zipline/internal/store"
 )
 
@@ -28,6 +29,9 @@ type Publisher interface {
 type API struct {
 	store Store
 	pub   Publisher
+	// Lo necesario para el mapa en vivo; lo completa main.
+	Positions Positions
+	Hub       *realtime.Hub
 }
 
 func New(s Store, p Publisher) *API { return &API{store: s, pub: p} }
@@ -39,6 +43,8 @@ func (a *API) Routes() http.Handler {
 	m.HandleFunc("POST /deliveries", a.create)
 	m.HandleFunc("GET /deliveries", a.list)
 	m.HandleFunc("POST /deliveries/{id}/dispatch", a.dispatch)
+	m.HandleFunc("GET /drones/{id}/position", a.position)
+	m.HandleFunc("GET /ws", a.ws)
 	return m
 }
 

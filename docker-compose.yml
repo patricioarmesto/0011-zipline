@@ -95,6 +95,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       kafka-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
       interval: 3s
@@ -106,6 +107,15 @@ services:
     environment: *env
     depends_on:
       postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+
+  simulator:
+    <<: *go
+    command: ["simulator"]
+    environment: *env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
       kafka-init: { condition: service_completed_successfully }
 
 volumes:

@@ -124,3 +124,27 @@ func TestDispatchOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestFlyingAndFinish(t *testing.T) {
+	s, ctx := setup(t), context.Background()
+	d := create(t, s, "hub-centro")
+	assign(t, s)
+	s.Dispatch(ctx, d.ID)
+	fs, err := s.Flying(ctx)
+	if err != nil || len(fs) != 1 || fs[0].From.Lat != -34.6037 || fs[0].Delivery.ID != d.ID {
+		t.Fatalf("flying = %+v, %v", fs, err)
+	}
+	got, ok, err := s.Finish(ctx, d.ID, "delivered", "available", 97)
+	if err != nil || !ok || got.Status != "delivered" {
+		t.Fatalf("finish = %+v %v %v", got, ok, err)
+	}
+	var status string
+	var battery int
+	s.DB.QueryRow(`SELECT status, battery FROM drones WHERE id = $1`, *got.DroneID).Scan(&status, &battery)
+	if status != "available" || battery != 97 {
+		t.Fatalf("dron = %s %d", status, battery)
+	}
+	if _, ok, err := s.Finish(ctx, d.ID, "failed", "maintenance", 0); ok || err != nil {
+		t.Fatalf("no se termina dos veces: %v %v", ok, err)
+	}
+}
