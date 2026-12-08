@@ -53,8 +53,10 @@ func Tick(ctx context.Context, now time.Time, deps Deps) error {
 	return nil
 }
 
-func step(ctx context.Context, now time.Time, deps Deps, f store.Flight) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func step(parent context.Context, now time.Time, deps Deps, f store.Flight) {
+	// La telemetría tiene su propio plazo: si Kafka está colgado y lo agota,
+	// todavía queda tiempo para cerrar el vuelo en Postgres.
+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
 	defer cancel()
 	d := f.Delivery
 	s := flight.Evaluate(f.From, flight.Point{Lat: d.DestLat, Lng: d.DestLng}, *d.BatteryAtTakeoff, now.Sub(*d.TookOffAt))
@@ -84,6 +86,8 @@ func step(ctx context.Context, now time.Time, deps Deps, f store.Flight) {
 	case flight.OutOfBattery:
 		log.Printf("simulator: %s (%s) sin batería antes de llegar", d.ID, *d.DroneID)
 	}
+	ctx, cancelFinish := context.WithTimeout(parent, 5*time.Second)
+	defer cancelFinish()
 	done, ok, err := deps.Store.Finish(ctx, d.ID, status, drone, s.Battery)
 	if err != nil {
 		log.Printf("simulator: no pude cerrar %s, reintento en el próximo tick: %v", d.ID, err)

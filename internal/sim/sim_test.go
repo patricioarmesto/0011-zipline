@@ -109,3 +109,30 @@ func TestRedisDownDoesNotStopTheFlight(t *testing.T) {
 		t.Fatalf("finished = %v", f.finished)
 	}
 }
+
+// Kafka caído: publicar se cuelga hasta que vence su plazo.
+type hungKafka struct{ *fake }
+
+func (h hungKafka) Publish(ctx context.Context, _, _ string, _ any) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+type strictStore struct{ *fake }
+
+func (s strictStore) Finish(ctx context.Context, id, status, drone string, b int) (domain.Delivery, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return domain.Delivery{}, false, err
+	}
+	return s.fake.Finish(ctx, id, status, drone, b)
+}
+
+func TestKafkaDownDoesNotKeepTheFlightOpen(t *testing.T) {
+	f := &fake{flights: []store.Flight{flying(-34.60, -58.38, 3*time.Second)}}
+	if err := Tick(context.Background(), now, Deps{Store: strictStore{f}, Pub: hungKafka{f}, Positions: f}); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.finished) != 1 {
+		t.Fatalf("el vuelo quedó abierto: finished = %v", f.finished)
+	}
+}

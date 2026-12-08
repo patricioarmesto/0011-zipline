@@ -27,8 +27,8 @@ de OpenStreetMap).
 2. En unos 5 s pasa a **Asignada**. Apretá **Despachar**.
 3. Seleccionala y mirá el dron moverse.
 
-Para ver las fallas: destino `-34.60, -58.20` (sale de CABA) o, desde Hub Norte,
-`-34.70, -58.36` (la batería no alcanza).
+Para ver las fallas: desde Hub Sur, destino `-34.75, -58.43` (sale de CABA); desde
+Hub Norte, `-34.70, -58.36` (la batería no alcanza).
 
 Un dron que falla queda en mantenimiento y no vuelve. Para restaurar la flota y
 borrar los datos: `docker compose down -v`.
@@ -120,6 +120,10 @@ go test ./...              # lógica, sin servicios
 docker compose up -d --build
 ./scripts/smoke.sh         # de punta a punta por localhost:3000
 ```
+
+Cada corrida de `smoke.sh` deja un dron de Hub Sur en mantenimiento. Con los dos
+fuera de servicio, las entregas de ese hub quedan en cola y la prueba falla:
+`docker compose down -v` restaura la flota.
 
 Para mirar por dentro:
 

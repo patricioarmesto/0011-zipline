@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recorre el sistema entero por la misma puerta que el navegador (:3000).
-# Cada corrida deja un dron de Hub Centro en maintenance (la prueba de
+# Cada corrida deja un dron de Hub Sur en maintenance (la prueba de
 # geofencing): para empezar de cero, `docker compose down -v`.
 set -euo pipefail
 BASE=${BASE:-http://localhost:3000}
@@ -33,7 +33,8 @@ ok "peso inválido → 400"
 fly '{"hub_id":"hub-norte","dest_lat":-34.575,"dest_lng":-58.44,"weight_kg":1.2}' delivered
 ok "entrega corta → delivered"
 
-fly '{"hub_id":"hub-centro","dest_lat":-34.60,"dest_lng":-58.20,"weight_kg":1}' failed
+# Desde Hub Sur: así no se gasta la flota del hub que el formulario trae elegido.
+fly '{"hub_id":"hub-sur","dest_lat":-34.75,"dest_lng":-58.43,"weight_kg":1}' failed
 ok "fuera de CABA → failed (geofencing)"
 
 for _ in $(seq 30); do
