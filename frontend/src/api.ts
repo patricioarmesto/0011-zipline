@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 
 export type Status = 'queued' | 'assigned' | 'flying' | 'delivered' | 'failed'
+// Destino en elaboración: texto, para poder tipearlo a medias.
+export type Dest = { lat: string; lng: string }
+export const NO_DEST: Dest = { lat: '', lng: '' }
 export type Hub = { id: string; name: string; lat: number; lng: number }
 export type Delivery = {
   id: string

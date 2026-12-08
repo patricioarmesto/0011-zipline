@@ -1,12 +1,14 @@
 import L from 'leaflet'
 import { useEffect, useRef, useState } from 'react'
-import { type Delivery, type Hub, request, STATUS, type Telemetry } from './api.ts'
+import { type Delivery, type Dest, type Hub, request, STATUS, type Telemetry } from './api.ts'
 
 // Marcadores dibujados por Leaflet (círculos): no dependen de imágenes.
 const dot = (lat: number, lng: number, color: string, radius: number) =>
   L.circleMarker([lat, lng], { radius, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
 
-export default function MapView({ hubs, delivery }: { hubs: Hub[]; delivery: Delivery | null }) {
+type Props = { hubs: Hub[]; delivery: Delivery | null; dest: Dest; onPick: (d: Dest) => void }
+
+export default function MapView({ hubs, delivery, dest, onPick }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map>()
   const layer = useRef<L.LayerGroup>()
@@ -20,6 +22,11 @@ export default function MapView({ hubs, delivery }: { hubs: Hub[]; delivery: Del
       attribution: '&copy; OpenStreetMap',
       maxZoom: 19,
     }).addTo(m)
+    // Un clic elige el destino. 5 decimales son alrededor de 1 m.
+    m.on('click', (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng.wrap()
+      onPick({ lat: lat.toFixed(5), lng: lng.toFixed(5) })
+    })
     map.current = m
     layer.current = L.layerGroup().addTo(m)
     return () => void m.remove()
@@ -29,6 +36,14 @@ export default function MapView({ hubs, delivery }: { hubs: Hub[]; delivery: Del
     const group = L.layerGroup(hubs.map((h) => dot(h.lat, h.lng, '#0f172a', 9).bindTooltip(h.name, { permanent: true }))).addTo(map.current!)
     return () => void group.remove()
   }, [hubs])
+
+  useEffect(() => {
+    if (dest.lat === '' || dest.lng === '') return
+    const marker = dot(Number(dest.lat), Number(dest.lng), '#7c3aed', 8)
+      .bindTooltip('Nuevo destino', { permanent: true })
+      .addTo(map.current!)
+    return () => void marker.remove()
+  }, [dest.lat, dest.lng])
 
   // La ruta: recta del hub al destino (sin optimización, a propósito).
   useEffect(() => {
@@ -82,7 +97,7 @@ export default function MapView({ hubs, delivery }: { hubs: Hub[]; delivery: Del
 
   return (
     <section className="relative min-h-[32rem] overflow-hidden rounded-lg border border-slate-200">
-      <div ref={el} className="absolute inset-0 z-0" aria-label="Mapa de hubs y rutas" />
+      <div ref={el} className="absolute inset-0 z-0 !cursor-crosshair" aria-label="Mapa de hubs y rutas" />
       <p className="absolute bottom-3 left-3 z-10 rounded bg-white/95 px-3 py-1 text-sm shadow">
         {!delivery && 'Elegí una entrega para ver su ruta'}
         {delivery && !telemetry && `${STATUS[delivery.status].label}${delivery.status === 'flying' ? ': esperando posición…' : ''}`}

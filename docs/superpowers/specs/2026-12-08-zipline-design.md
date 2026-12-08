@@ -82,6 +82,7 @@ Recarga: cada ciclo de 5 s, los `available` suman 10 puntos, tope 100.
 
 ## Frontend
 Una sola pantalla: formulario y lista a la izquierda, mapa a la derecha, tres gráficos abajo.
+El destino se elige con un clic en el mapa; las coordenadas se pueden tipear en una sección plegada (teclado y ejemplos).
 La lista muestra estado, dron, batería al despegar y un botón **Despachar** en las `assigned`.
 Al elegir una entrega, el mapa dibuja hub → destino y mueve el dron (Redis al abrir, WebSocket después).
 La lista se refresca cada 2 s y los gráficos cada 5 s. Leaflet sin envoltorios; los mapas de OpenStreetMap requieren internet.

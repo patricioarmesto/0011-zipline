@@ -23,11 +23,12 @@ Abrí <http://localhost:3000>. La primera vez tarda unos minutos en construir.
 Necesitás Docker con Compose v2, el puerto 3000 libre e internet (los mapas son
 de OpenStreetMap).
 
-1. Creá una entrega. Nace en **En cola**.
+1. Hacé clic en el mapa para elegir el destino y creá la entrega. Nace en
+   **En cola**.
 2. En unos 5 s pasa a **Asignada**. Apretá **Despachar**.
 3. Seleccionala y mirá el dron moverse.
 
-Para ver las fallas: desde Hub Sur, destino `-34.75, -58.43` (sale de CABA); desde
+Para ver las fallas (con **Ingresar coordenadas**): desde Hub Sur, destino `-34.75, -58.43` (sale de CABA); desde
 Hub Norte, `-34.70, -58.36` (la batería no alcanza).
 
 Un dron que falla queda en mantenimiento y no vuelve. Para restaurar la flota y

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type Delivery, type Hub, usePoll } from './api.ts'
+import { type Delivery, type Dest, type Hub, NO_DEST, usePoll } from './api.ts'
 import Dashboard from './Dashboard.tsx'
 import DeliveryForm from './DeliveryForm.tsx'
 import DeliveryList from './DeliveryList.tsx'
@@ -10,6 +10,8 @@ export default function App() {
   const hubs = usePoll<Hub[]>('/hubs', 60_000, [])
   const deliveries = usePoll<Delivery[]>('/deliveries', 2000, [])
   const [selectedID, setSelectedID] = useState<string | null>(null)
+  // El destino lo comparten el mapa (donde se elige) y el formulario (que lo manda).
+  const [dest, setDest] = useState<Dest>(NO_DEST)
   const selected = deliveries.data.find((d) => d.id === selectedID) ?? null
 
   return (
@@ -27,7 +29,10 @@ export default function App() {
         <div className="space-y-4">
           <DeliveryForm
             hubs={hubs.data}
+            dest={dest}
+            onDestChange={setDest}
             onCreated={(id) => {
+              setDest(NO_DEST)
               setSelectedID(id)
               deliveries.refresh()
             }}
@@ -40,7 +45,7 @@ export default function App() {
             onChanged={deliveries.refresh}
           />
         </div>
-        <MapView hubs={hubs.data} delivery={selected} />
+        <MapView hubs={hubs.data} delivery={selected} dest={dest} onPick={setDest} />
       </div>
       <Dashboard />
     </main>
