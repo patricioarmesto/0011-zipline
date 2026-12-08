@@ -1,0 +1,106 @@
+# Solo el frontend publica un puerto: nginx es la única puerta de entrada y así
+# no chocamos con otras bases que tengas corriendo.
+# Las credenciales son de desarrollo y están a la vista a propósito: ningún
+# puerto de datos sale de la red del compose.
+
+# Lo común a los cuatro servicios Go.
+x-go: &go
+  build: .
+  image: zipline-backend
+  restart: unless-stopped
+
+x-env: &env
+  POSTGRES_DSN: postgres://zipline:zipline@postgres:5432/zipline?sslmode=disable
+  KAFKA_BROKER: kafka:9092
+  REDIS_ADDR: redis:6379
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: zipline
+  CLICKHOUSE_PASSWORD: zipline
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: zipline
+      POSTGRES_PASSWORD: zipline
+      POSTGRES_DB: zipline
+    volumes:
+      - ./db/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: durante la inicialización Postgres todavía no escucha ahí.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U zipline -d zipline"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.7.0
+    environment:
+      # KRaft: broker y controller en el mismo proceso, sin Zookeeper.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: controller,broker
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 5s
+      retries: 30
+
+  # Crea los topics antes de que arranquen los servicios: un consumidor que se
+  # une a un topic inexistente se queda sin particiones asignadas.
+  kafka-init:
+    image: apache/kafka:3.7.0
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in deliveries.events telemetry.events; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$t --partitions 1 --replication-factor 1 || exit 1
+        done
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    environment:
+      CLICKHOUSE_USER: zipline
+      CLICKHOUSE_PASSWORD: zipline
+      CLICKHOUSE_DB: zipline
+    volumes:
+      - ./db/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - chdata:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user zipline --password zipline --query 'EXISTS zipline.deliveries_report' | grep -q 1"]
+      interval: 3s
+      retries: 30
+
+  api:
+    <<: *go
+    command: ["api"]
+    environment: *env
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  kafkadata:
+  chdata:
