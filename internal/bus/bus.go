@@ -54,3 +54,12 @@ func Tail(ctx context.Context, broker, topic string, handle func(key string, val
 		handle(string(m.Key), m.Value)
 	}
 }
+
+// NewReader crea un consumidor con consumer group: Kafka recuerda hasta dónde
+// leyó, y cada grupo recibe todos los eventos por su cuenta.
+func NewReader(broker, group, topic string) *kafka.Reader {
+	return kafka.NewReader(kafka.ReaderConfig{
+		Brokers: []string{broker}, GroupID: group, Topic: topic,
+		StartOffset: kafka.FirstOffset, MaxWait: 500 * time.Millisecond,
+	})
+}

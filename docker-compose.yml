@@ -118,6 +118,14 @@ services:
       redis: { condition: service_healthy }
       kafka-init: { condition: service_completed_successfully }
 
+  reports:
+    <<: *go
+    command: ["reports"]
+    environment: *env
+    depends_on:
+      clickhouse: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+
 volumes:
   pgdata:
   kafkadata:
