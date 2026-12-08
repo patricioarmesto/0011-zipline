@@ -126,6 +126,13 @@ services:
       clickhouse: { condition: service_healthy }
       kafka-init: { condition: service_completed_successfully }
 
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    ports: ["127.0.0.1:3000:80"]
+    depends_on:
+      api: { condition: service_healthy }
+      reports: { condition: service_started }
+
 volumes:
   pgdata:
   kafkadata:
