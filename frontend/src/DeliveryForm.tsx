@@ -6,7 +6,7 @@ const input = 'mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1'
 type Props = { hubs: Hub[]; dest: Dest; onDestChange: (d: Dest) => void; onCreated: (id: string) => void }
 
 export default function DeliveryForm({ hubs, dest, onDestChange, onCreated }: Props) {
-  const [form, setForm] = useState({ hub_id: 'hub-centro', weight_kg: '1.2' })
+  const [form, setForm] = useState({ hub_id: '', weight_kg: '1.2' }) // '' = automático
   const hasDest = dest.lat !== '' && dest.lng !== ''
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -42,6 +42,7 @@ export default function DeliveryForm({ hubs, dest, onDestChange, onCreated }: Pr
       <label className="block text-sm">
         Hub de origen
         <select className={input} value={form.hub_id} onChange={set('hub_id')}>
+          <option value="">Automático (el más cercano)</option>
           {hubs.map((h) => (
             <option key={h.id} value={h.id}>
               {h.name}

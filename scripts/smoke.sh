@@ -33,6 +33,10 @@ ok "peso inválido → 400"
 fly '{"hub_id":"hub-norte","dest_lat":-34.575,"dest_lng":-58.44,"weight_kg":1.2}' delivered
 ok "entrega corta → delivered"
 
+fly '{"dest_lat":-34.665,"dest_lng":-58.43,"weight_kg":1}' delivered
+curl -s "$BASE/deliveries" | tr '{' '\n' | grep '"dest_lat":-34.665' | grep -q '"hub_id":"hub-sur"' || fail "tenía que salir de Hub Sur"
+ok "sin hub elegido → sale del más cercano"
+
 # Desde Hub Sur: así no se gasta la flota del hub que el formulario trae elegido.
 fly '{"hub_id":"hub-sur","dest_lat":-34.75,"dest_lng":-58.43,"weight_kg":1}' failed
 ok "fuera de CABA → failed (geofencing)"

@@ -63,7 +63,8 @@ type NewDelivery struct {
 }
 
 func (n NewDelivery) Validate() error {
-	if _, ok := HubByID(n.HubID); !ok {
+	// Sin hub_id la entrega es "automática": el asignador elige.
+	if _, ok := HubByID(n.HubID); n.HubID != "" && !ok {
 		return errors.New("hub_id desconocido")
 	}
 	if n.WeightKg == nil || *n.WeightKg <= 0 || *n.WeightKg > MaxWeightKg {
@@ -76,6 +77,10 @@ func (n NewDelivery) Validate() error {
 	}
 	if n.DestLng == nil || *n.DestLng < -180 || *n.DestLng > 180 {
 		return errors.New("dest_lng tiene que estar entre -180 y 180")
+	}
+	// Aceptar algo que ningún dron puede cubrir sería dejarlo en cola para siempre.
+	if len(Candidates(n.HubID, *n.DestLat, *n.DestLng)) == 0 {
+		return errors.New("el destino está fuera de la autonomía de los drones")
 	}
 	return nil
 }

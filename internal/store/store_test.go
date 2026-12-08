@@ -148,3 +148,43 @@ func TestFlyingAndFinish(t *testing.T) {
 		t.Fatalf("no se termina dos veces: %v %v", ok, err)
 	}
 }
+
+func createAt(t *testing.T, s *Store, hub string, lat, lng float64) domain.Delivery {
+	t.Helper()
+	w := 1.0
+	d, err := s.Create(context.Background(), domain.NewDelivery{HubID: hub, DestLat: &lat, DestLng: &lng, WeightKg: &w})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestAssignNeedsBatteryForTheTrip(t *testing.T) {
+	s := setup(t)
+	exec(t, s, `UPDATE drones SET battery = 70 WHERE hub_id = 'hub-norte'`)
+	createAt(t, s, "hub-norte", -34.665, -58.43) // unos 80 s de vuelo
+	if got := assign(t, s); len(got) != 0 {
+		t.Fatalf("con 70%% no llega: %+v", got)
+	}
+	exec(t, s, `UPDATE drones SET battery = 90 WHERE id = 'drone-norte-2'`)
+	if got := assign(t, s); len(got) != 1 || *got[0].DroneID != "drone-norte-2" {
+		t.Fatalf("asignadas = %+v", got)
+	}
+}
+
+func TestAssignAutomaticTakesNearestHubThenNext(t *testing.T) {
+	s := setup(t)
+	one := func(want string) {
+		t.Helper()
+		createAt(t, s, "", -34.665, -58.43)
+		got := assign(t, s)
+		if len(got) != 1 || got[0].HubID != want {
+			t.Fatalf("quería %s, asignadas = %+v", want, got)
+		}
+	}
+	one("hub-sur")
+	one("hub-sur")
+	one("hub-centro")                                                        // Sur sin drones
+	exec(t, s, `UPDATE drones SET battery = 50 WHERE hub_id = 'hub-centro'`) // desde Centro hacen falta 55
+	one("hub-norte")
+}

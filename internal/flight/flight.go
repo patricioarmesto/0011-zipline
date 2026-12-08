@@ -41,7 +41,7 @@ type State struct {
 // Evaluate devuelve el estado del vuelo a `elapsed` del despegue. Cada segundo
 // es un tick: avanza un tramo y gasta 1 punto de batería.
 func Evaluate(from, to Point, takeoffBattery int, elapsed time.Duration) State {
-	steps := max(1, int(math.Ceil(distance(from, to)/Speed)))
+	steps := Ticks(from, to)
 	// El tick se topea con la batería: aunque haya pasado una hora, el dron no
 	// puede haber volado más de lo que le daba la carga.
 	t := min(int(elapsed.Seconds()), steps, takeoffBattery)
@@ -66,9 +66,14 @@ func Evaluate(from, to Point, takeoffBattery int, elapsed time.Duration) State {
 	return s
 }
 
-// distance en metros por haversine: la Tierra es una esfera y a escala de una
+// Ticks es cuántos segundos dura el vuelo y, por lo tanto, cuánta batería gasta.
+func Ticks(from, to Point) int {
+	return max(1, int(math.Ceil(Distance(from, to)/Speed)))
+}
+
+// Distance en metros por haversine: la Tierra es una esfera y a escala de una
 // ciudad el error es despreciable.
-func distance(a, b Point) float64 {
+func Distance(a, b Point) float64 {
 	const radius = 6_371_000
 	rad := func(d float64) float64 { return d * math.Pi / 180 }
 	dLat, dLng := rad(b.Lat-a.Lat), rad(b.Lng-a.Lng)

@@ -57,7 +57,8 @@ queued y flying los publica `api`; assigned, `assigner`; delivered y failed, `si
 
 ## Asignación y recarga
 Una transacción por entrega, de la más vieja a la más nueva, con `FOR UPDATE SKIP LOCKED`:
-dron `available` del mismo hub, batería ≥ 30, el de mayor batería. Si no hay, sigue `queued`.
+con `hub_id` elegido, solo ese hub; sin él, del más cercano al más lejano. En cada hub, el dron `available` de mayor
+batería que tenga al menos max(30, segundos de vuelo). Si no hay, sigue `queued`. La API da 400 si ni con 100% se llega.
 Recarga: cada ciclo de 5 s, los `available` suman 10 puntos, tope 100.
 
 ## Vuelo

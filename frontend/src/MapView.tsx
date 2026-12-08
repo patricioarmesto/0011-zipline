@@ -50,12 +50,13 @@ export default function MapView({ hubs, delivery, dest, onPick }: Props) {
     const g = layer.current!
     g.clearLayers()
     drone.current = undefined
-    if (!delivery || !hub) return
-    const route: L.LatLngTuple[] = [
-      [hub.lat, hub.lng],
-      [delivery.dest_lat, delivery.dest_lng],
-    ]
-    L.polyline(route, { color: '#2563eb', dashArray: '6' }).addTo(g)
+    if (!delivery) return
+    // Una entrega automática todavía en cola no tiene hub: se ve solo el destino.
+    const route: L.LatLngTuple[] = [[delivery.dest_lat, delivery.dest_lng]]
+    if (hub) {
+      route.unshift([hub.lat, hub.lng])
+      L.polyline(route, { color: '#2563eb', dashArray: '6' }).addTo(g)
+    }
     dot(delivery.dest_lat, delivery.dest_lng, STATUS[delivery.status].color, 7).bindTooltip('Destino').addTo(g)
     map.current!.fitBounds(route, { padding: [60, 60], maxZoom: 14 })
     // Solo al cambiar de entrega o de estado: si no, cada poll reencuadraría.

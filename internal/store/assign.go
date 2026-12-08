@@ -15,13 +15,10 @@ var (
 	ErrConflict = errors.New("la entrega no está en assigned")
 )
 
-// MinBattery es la carga mínima para aceptar un viaje. Un dron con poca batería
-// que sale igual no "casi llega": se cae con el paquete. Es más barato hacer
-// esperar el pedido. Ver ADR-001.
-const MinBattery = 30
-
-// AssignAll recorre las entregas en queued, de la más vieja a la más nueva, y le
-// da a cada una el dron disponible con más batería de su hub.
+// AssignAll recorre las entregas en queued, de la más vieja a la más nueva. A
+// cada una le busca dron en el hub más cercano que sirva y, dentro de ese hub,
+// el de más batería. Un dron que no llega al destino no "casi llega": se cae con
+// el paquete, así que es mejor hacer esperar el pedido.
 func (s *Store) AssignAll(ctx context.Context) ([]domain.Delivery, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM deliveries WHERE status = 'queued' ORDER BY created_at`)
 	if err != nil {
@@ -65,25 +62,34 @@ func (s *Store) assign(ctx context.Context, id string) (domain.Delivery, bool, e
 	defer tx.Rollback()
 
 	var hub, drone string
+	var lat, lng float64
 	err = tx.QueryRowContext(ctx,
-		`SELECT hub_id FROM deliveries WHERE id = $1 AND status = 'queued' FOR UPDATE SKIP LOCKED`, id).Scan(&hub)
+		`SELECT hub_id, dest_lat, dest_lng FROM deliveries WHERE id = $1 AND status = 'queued' FOR UPDATE SKIP LOCKED`,
+		id).Scan(&hub, &lat, &lng)
 	if errors.Is(err, sql.ErrNoRows) {
 		return none, false, nil
 	}
 	if err != nil {
 		return none, false, err
 	}
-	err = tx.QueryRowContext(ctx,
-		`SELECT id FROM drones WHERE hub_id = $1 AND status = 'available' AND battery >= $2
-		 ORDER BY battery DESC, id LIMIT 1 FOR UPDATE SKIP LOCKED`, hub, MinBattery).Scan(&drone)
-	if errors.Is(err, sql.ErrNoRows) {
+	for _, c := range domain.Candidates(hub, lat, lng) {
+		err = tx.QueryRowContext(ctx,
+			`SELECT id FROM drones WHERE hub_id = $1 AND status = 'available' AND battery >= $2
+			 ORDER BY battery DESC, id LIMIT 1 FOR UPDATE SKIP LOCKED`, c.HubID, c.MinBattery).Scan(&drone)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue // este hub no puede: se prueba el siguiente
+		}
+		if err != nil {
+			return none, false, err
+		}
+		hub = c.HubID
+		break
+	}
+	if drone == "" {
 		return none, false, nil // sigue en queued; se reintenta en el próximo ciclo
 	}
-	if err != nil {
-		return none, false, err
-	}
 	d, err := scan(tx.QueryRowContext(ctx,
-		`UPDATE deliveries SET status = 'assigned', drone_id = $2 WHERE id = $1 RETURNING `+columns, id, drone))
+		`UPDATE deliveries SET status = 'assigned', drone_id = $2, hub_id = $3 WHERE id = $1 RETURNING `+columns, id, drone, hub))
 	if err != nil {
 		return none, false, err
 	}
