@@ -15,6 +15,9 @@ guarda el último punto en Redis (`drone:{id}:pos`, TTL 10 s). `api` lee el topi
 desde el final, sin consumer group, y reparte por WebSocket. `reports` lo lee
 con su propio grupo.
 
+La telemetría es informativa: no cambia el estado de la entrega. Ese lo escribe
+el simulador directo en Postgres al terminar el vuelo.
+
 ## Consecuencias
 
 Sumar un lector no toca al simulador. El mapa puede perder muestras (un cliente
